@@ -16,6 +16,20 @@ export default function App() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [location.pathname]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const onPointer = () => root.setAttribute("data-pointer-focus", "");
+    const onKeyboard = () => root.removeAttribute("data-pointer-focus");
+    window.addEventListener("pointerdown", onPointer, true);
+    window.addEventListener("keydown", onKeyboard, true);
+    return () => {
+      window.removeEventListener("pointerdown", onPointer, true);
+      window.removeEventListener("keydown", onKeyboard, true);
+      onKeyboard();
+    };
+  }, []);
+
   const [theme, setTheme] = useState(() => {
     try {
       return localStorage.getItem("coworking.theme") === "light"
@@ -62,7 +76,13 @@ export default function App() {
 
   return (
     <>
-      <SiteHeader user={user} city={city} changeCity={changeCity} />
+      <SiteHeader
+        user={user}
+        city={city}
+        changeCity={changeCity}
+        theme={theme}
+        setTheme={setTheme}
+      />
 
       <main className="page" id="main-content" tabIndex={-1}>
         {accountError && (
@@ -85,12 +105,7 @@ export default function App() {
             path="/profile"
             element={
               user ? (
-                <Profile
-                  user={user}
-                  logout={logout}
-                  theme={theme}
-                  setTheme={setTheme}
-                />
+                <Profile user={user} logout={logout} />
               ) : (
                 <Navigate to="/login" replace />
               )
@@ -150,10 +165,7 @@ export default function App() {
                 />
               ) : user ? (
                 <div className="empty-state">
-                  <h1>Доступ ограничен</h1>
-                  <p className="empty-state__description">
-                    Эта страница доступна только администратору.
-                  </p>
+                  <h1>Доступ только для администратора</h1>
                   <Link to="/">В каталог</Link>
                 </div>
               ) : (
@@ -172,7 +184,7 @@ export default function App() {
           />
         </Routes>
       </main>
-      <SiteFooter city={city} />
+      <SiteFooter />
     </>
   );
 }

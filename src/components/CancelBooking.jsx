@@ -1,13 +1,12 @@
-import React, { useState } from "react";
+import React from "react";
 
-export default function CancelBooking({ onCancel }) {
-  const [confirming, setConfirming] = useState(false);
+export default function CancelBooking({ confirming, onAsk, onKeep, onCancel }) {
   if (!confirming) {
     return (
       <button
         type="button"
         className="button button--text booking-card__action"
-        onClick={() => setConfirming(true)}
+        onClick={onAsk}
       >
         Отменить
       </button>
@@ -21,7 +20,7 @@ export default function CancelBooking({ onCancel }) {
       </span>
       <button
         type="button"
-        className="button button--outline booking-card__action"
+        className="button button--secondary booking-card__action"
         onClick={onCancel}
       >
         Да, отменить
@@ -29,7 +28,7 @@ export default function CancelBooking({ onCancel }) {
       <button
         type="button"
         className="button button--text booking-card__action"
-        onClick={() => setConfirming(false)}
+        onClick={onKeep}
       >
         Оставить
       </button>

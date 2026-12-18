@@ -1,12 +1,11 @@
 export const accountsKey = "coworking.accounts.v1";
 export const sessionKey = "coworking.session.v1";
 
-export const demoAccounts = [
+const demoAccounts = [
   {
     id: "demo-admin",
     name: "Администратор",
     email: "admin@coworking.test",
-    password: "Admin123!",
     role: "admin",
     salt: "coworking-demo-admin-v1",
     hash: "527b14ccc53b29d0f34f84c11a06ccbe831613dc1393a9cbccfe14b7f43176e2",
@@ -15,36 +14,11 @@ export const demoAccounts = [
     id: "demo-user",
     name: "Демо-пользователь",
     email: "user@coworking.test",
-    password: "User123!",
     role: "user",
     salt: "coworking-demo-user-v1",
     hash: "48b4751a58239126ee538031e80fb8e2654e6e153b982ba44f2d7007fcf249e4",
   },
 ];
-
-export function readAccounts(storage = localStorage) {
-  const raw = storage.getItem(accountsKey);
-  const accounts = raw ? JSON.parse(raw) : [];
-  if (!Array.isArray(accounts) || !accounts.every(isValidAccount)) {
-    throw new Error("Данные аккаунтов повреждены. Восстановите данные браузера.");
-  }
-
-  // Добавляем только недостающие тестовые аккаунты, без открытых паролей.
-  const originalCount = accounts.length;
-  for (const demo of demoAccounts) {
-    const exists = accounts.some(
-      (account) => account.id === demo.id || account.email === demo.email,
-    );
-    if (!exists) {
-      const { password, ...account } = demo;
-      accounts.push(account);
-    }
-  }
-  if (accounts.length !== originalCount) {
-    storage.setItem(accountsKey, JSON.stringify(accounts));
-  }
-  return accounts;
-}
 
 function isValidAccount(account) {
   return (
@@ -56,6 +30,27 @@ function isValidAccount(account) {
     typeof account.hash === "string" &&
     typeof account.salt === "string"
   );
+}
+
+export function readAccounts(storage = localStorage) {
+  const raw = storage.getItem(accountsKey);
+  const accounts = raw ? JSON.parse(raw) : [];
+  if (!Array.isArray(accounts) || !accounts.every(isValidAccount)) {
+    throw new Error("Данные аккаунтов повреждены. Восстановите данные браузера.");
+  }
+
+  // Не заменяем сохранённые роли тестовых пользователей.
+  const originalCount = accounts.length;
+  for (const demo of demoAccounts) {
+    const exists = accounts.some(
+      (account) => account.id === demo.id || account.email === demo.email,
+    );
+    if (!exists) accounts.push(demo);
+  }
+  if (accounts.length !== originalCount) {
+    storage.setItem(accountsKey, JSON.stringify(accounts));
+  }
+  return accounts;
 }
 
 export function validateRegistration({
@@ -84,7 +79,6 @@ export function validateRegistration({
   return "";
 }
 
-// При входе повторяем тот же расчёт и сравниваем результат с сохранённым хешем.
 async function passwordHash(password, salt) {
   const key = await crypto.subtle.importKey(
     "raw",
@@ -114,7 +108,9 @@ export async function registerAccount(input, storage = localStorage) {
   const email = input.email.trim().toLowerCase();
   const firstName = input.name.trim();
   const lastName = input.lastName.trim();
-  const salt = crypto.randomUUID();
+  const salt = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
   const hash = await passwordHash(input.password, salt);
   const accounts = readAccounts(storage);
   if (accounts.some((a) => a.email === email))

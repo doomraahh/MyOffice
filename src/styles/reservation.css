@@ -39,34 +39,19 @@
 .seat-legend i {
   width: 12px;
   height: 12px;
-  border: 1px solid var(--line);
   border-radius: 3px;
-  background: var(--surface);
+  background: var(--control);
 }
 .seat-legend i.seat-legend__busy {
   background: var(--selected);
 }
 .seat-legend i.seat-legend__selected {
   background: var(--action);
-  border-color: var(--action);
 }
 .seat-plan {
   padding: 20px;
-  border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--app-bg);
-}
-.seat-plan__windows {
-  padding-bottom: 16px;
-  margin-bottom: 16px;
-  border-bottom: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 12px;
-}
-.seat-plan__entrance {
-  margin-top: 20px;
-  color: var(--muted);
-  font-size: 12px;
 }
 .seat-grid {
   display: grid;
@@ -74,42 +59,32 @@
   gap: 12px;
 }
 .seat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  place-items: center;
+  align-content: center;
   gap: 4px;
   min-height: 76px;
   padding: 12px 8px;
-  border: 1px solid var(--line);
   border-radius: 8px;
-  background: var(--surface);
+  background: var(--control);
   color: var(--text);
-}
-.seat strong {
   font-size: 18px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
-.seat span {
+.seat__status {
   font-size: 11px;
-  color: var(--muted);
+  font-weight: 400;
 }
-.seat:hover:not(:disabled) {
+.seat:enabled:not(.seat--selected):hover {
   background: var(--hover);
 }
 .seat:disabled {
   background: var(--selected);
   color: var(--muted);
-  opacity: 0.65;
 }
 .seat.seat--selected {
   background: var(--action);
-  color: var(--action-text);
-  border-color: var(--action);
-  opacity: 1;
-}
-.seat--selected span {
   color: var(--action-text);
 }
 .seat-grid--room {
@@ -117,15 +92,6 @@
 }
 .seat-grid--room .seat {
   min-height: 120px;
-}
-.reservation-about {
-  margin-top: 24px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-}
-.reservation-about p + p {
-  margin-top: 12px;
 }
 .reservation-summary > .interior {
   height: 180px;
@@ -143,7 +109,6 @@
   gap: 16px;
   margin: 20px 0 0;
   padding: 20px 0;
-  border-top: 1px solid var(--line);
 }
 .reservation-facts div {
   display: flex;
@@ -168,7 +133,6 @@
   gap: 8px;
   padding-top: 20px;
   margin-bottom: 20px;
-  border-top: 1px solid var(--line);
 }
 .booking-total__value {
   font-size: 22px;
@@ -198,6 +162,96 @@
   flex-wrap: wrap;
   gap: 12px;
   margin-top: 12px;
+}
+.date-picker {
+  position: relative;
+  min-width: 0;
+}
+.date-picker__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+}
+.date-picker__trigger span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.date-picker__trigger svg {
+  flex: none;
+  color: var(--muted);
+}
+.date-picker__panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 30;
+  width: 280px;
+  max-width: calc(100vw - 80px);
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 20%);
+}
+.date-picker__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.date-picker__header strong {
+  font-size: 13px;
+  font-weight: 500;
+  text-transform: capitalize;
+}
+.date-picker__header button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: var(--selected);
+  color: var(--text);
+  font-size: 24px;
+}
+.date-picker__header button:disabled {
+  opacity: 0.3;
+}
+.date-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.date-picker__weekday {
+  text-align: center;
+  font-size: 11px;
+  line-height: 28px;
+  color: var(--muted);
+}
+.date-picker__day {
+  height: 32px;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+}
+.date-picker__day:hover:not(:disabled) {
+  background: var(--hover);
+}
+.date-picker__day[aria-current="date"] {
+  font-weight: 600;
+}
+.date-picker__day[aria-pressed="true"] {
+  background: var(--action);
+  color: var(--action-text);
+}
+.date-picker__day:disabled {
+  color: var(--muted);
+  opacity: 0.35;
 }
 @media (max-width: 1100px) {
   .reservation-controls {

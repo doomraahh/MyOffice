@@ -7,9 +7,10 @@ import {
   localDate,
   formatDate,
   formatHour,
-  isValidDate,
   formatTimeRange,
+  isValidDate,
 } from "../utils/format.js";
+import { validateBooking } from "../utils/bookingValidation.js";
 import {
   findOffer,
   getSeatCount,
@@ -17,10 +18,17 @@ import {
   seatsLabel,
 } from "../utils/spaceTypes.js";
 import Interior from "../components/Interior.jsx";
-import SeatPlan from "../components/SeatPlan.jsx";
-import BookingConfirmation from "../components/BookingConfirmation.jsx";
+import DatePicker from "../components/DatePicker.jsx";
 import { useNow } from "../hooks/useNow.js";
-import { startHours, durations, getFreeSeats, getSchedule } from "../utils/bookingTime.js";
+import {
+  startHours,
+  durations,
+  availableStarts,
+  availableDurations,
+  adjustBookingTime,
+  isTimeAvailable,
+  seatIsBusy,
+} from "../utils/bookingTime.js";
 
 export default function SpaceDetail({ bookings, addBooking, user, storageReady }) {
   const { id } = useParams();
@@ -36,16 +44,17 @@ export default function SpaceDetail({ bookings, addBooking, user, storageReady }
       location.state?.draft?.spaceId === id ? location.state.draft : null;
     const requestedType =
       draft?.type ?? new URLSearchParams(location.search).get("type");
-    return {
+    const initialForm = {
       spaceId: id,
       type: findOffer(space, requestedType)?.type ?? "desk",
       date: isValidDate(draft?.date) ? draft.date : localDate(tomorrow),
-      start: Number(draft?.start) || 9,
-      duration: Number(draft?.duration) || 2,
+      start: draft?.start ?? "9",
+      duration: draft?.duration ?? "2",
       name: user?.firstName || user?.name?.split(" ")[0] || "",
       phone: "",
       seatId: draft?.seatId ?? null,
     };
+    return adjustBookingTime(initialForm, bookings, now);
   });
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(null);
@@ -61,32 +70,41 @@ export default function SpaceDetail({ bookings, addBooking, user, storageReady }
   const isDesk = offer.type === "desk";
   const offerLabel = typeLabel(offer.type);
   const seatCount = getSeatCount(offer);
-  const { starts, start, durationOptions, duration, freeSeats } =
-    getSchedule(form, bookings, now);
-  const total = offer.price * duration;
-  const validInterval = freeSeats.length > 0;
+  const candidate = {
+    ...form,
+    start: Number(form.start),
+    duration: Number(form.duration),
+  };
+  function busy(seatId) {
+    const request = { ...candidate, seatId };
+    return bookings.some((booking) => seatIsBusy(request, booking));
+  }
+
+  const starts = availableStarts(candidate, bookings, now);
+  const durationOptions = availableDurations(candidate, bookings, now);
+  const validInterval = isTimeAvailable(candidate, bookings, now);
+  const canSelectSeat = storageReady && validInterval;
   const selected =
-    storageReady &&
-    form.start === start &&
-    form.duration === duration &&
-    freeSeats.includes(form.seatId);
+    canSelectSeat &&
+    Number.isInteger(form.seatId) &&
+    form.seatId >= 1 &&
+    form.seatId <= seatCount &&
+    !busy(form.seatId);
+
+  function updateInterval(name, value) {
+    // При смене времени нужно заново выбрать место.
+    const next = { ...form, [name]: value, seatId: null };
+    setForm(adjustBookingTime(next, bookings, now));
+    setError("");
+  }
 
   function changeInterval(event) {
-    const { name, value } = event.target;
-    const numeric = name === "start" || name === "duration";
-    setForm({
-      ...form,
-      start: start ?? form.start,
-      duration: duration ?? form.duration,
-      [name]: numeric ? Number(value) : value,
-      seatId: null,
-    });
-    setError("");
+    updateInterval(event.target.name, event.target.value);
   }
 
   function changeContact(event) {
     const { name, value } = event.target;
-    setForm({ ...form, [name]: value });
+    setForm((previous) => ({ ...previous, [name]: value }));
     setError("");
   }
   function submit(e) {
@@ -95,30 +113,20 @@ export default function SpaceDetail({ bookings, addBooking, user, storageReady }
       setError("Войдите в аккаунт для бронирования");
       return;
     }
-    if (!selected || !getFreeSeats(form, bookings).includes(form.seatId)) {
-      setError("Выберите свободное место и время");
+    if (!selected) {
+      setError("Выберите свободное место на схеме");
       return;
     }
-    if (!form.name.trim()) {
-      setError("Укажите имя");
-      return;
-    }
-    const digits = form.phone.replace(/\D/g, "");
-    if (
-      !/^[0-9+()\s-]+$/.test(form.phone) ||
-      digits.length < 10 ||
-      digits.length > 15
-    ) {
-      setError("Укажите телефон из 10–15 цифр");
+    const message = validateBooking(candidate, bookings);
+    if (message) {
+      setError(message);
       return;
     }
     const booking = {
-      ...form,
-      name: form.name.trim(),
-      phone: form.phone.trim(),
+      ...candidate,
       userId: user.id,
       id: crypto.randomUUID(),
-      total,
+      total: offer.price * candidate.duration,
     };
     if (addBooking(booking)) {
       setSuccess(booking);
@@ -126,19 +134,57 @@ export default function SpaceDetail({ bookings, addBooking, user, storageReady }
       window.scrollTo(0, 0);
     }
   }
-  if (success) {
+  if (success)
     return (
-      <BookingConfirmation
-        booking={success}
-        space={space}
-        city={city}
-        onAnother={() => {
-          setSuccess(null);
-          setForm({ ...form, start, duration, seatId: null });
-        }}
-      />
+      <section
+        className="booking-confirmation"
+        aria-labelledby="confirmation-title"
+      >
+        <h1 id="confirmation-title" role="status">
+          Бронирование подтверждено
+        </h1>
+        <p className="lead">
+          {space.name} · {city.name}
+        </p>
+        <dl className="reservation-facts">
+          <div>
+            <dt>Место</dt>
+            <dd>
+              {typeLabel(success.type)} · № {success.seatId}
+            </dd>
+          </div>
+          <div>
+            <dt>Дата</dt>
+            <dd>{formatDate(success.date)}</dd>
+          </div>
+          <div>
+            <dt>Время</dt>
+            <dd>{formatTimeRange(success.start, success.duration)}</dd>
+          </div>
+          <div>
+            <dt>Стоимость</dt>
+            <dd>{money(success.total)}</dd>
+          </div>
+        </dl>
+        <div className="confirmation-actions">
+          <Link className="button" to="/bookings">
+            Мои записи
+          </Link>
+          <button
+            type="button"
+            className="button button--secondary"
+            onClick={() => {
+              setSuccess(null);
+              setForm((previous) =>
+                adjustBookingTime({ ...previous, seatId: null }, bookings, now),
+              );
+            }}
+          >
+            Забронировать ещё
+          </button>
+        </div>
+      </section>
     );
-  }
   return (
     <>
       <Link className="back-link" to="/">
@@ -173,14 +219,10 @@ export default function SpaceDetail({ bookings, addBooking, user, storageReady }
             </label>
             <label className="form__field">
               Дата
-              <input
-                className="form__control"
-                type="date"
-                name="date"
-                required
+              <DatePicker
                 min={localDate(now)}
                 value={form.date}
-                onChange={changeInterval}
+                onChange={(date) => updateInterval("date", date)}
               />
             </label>
             <label className="form__field">
@@ -188,7 +230,7 @@ export default function SpaceDetail({ bookings, addBooking, user, storageReady }
               <select
                 className="form__control"
                 name="start"
-                value={start ?? ""}
+                value={starts.includes(Number(form.start)) ? form.start : ""}
                 onChange={changeInterval}
               >
                 <option value="" disabled>
@@ -206,7 +248,11 @@ export default function SpaceDetail({ bookings, addBooking, user, storageReady }
               <select
                 className="form__control"
                 name="duration"
-                value={duration ?? ""}
+                value={
+                  durationOptions.includes(Number(form.duration))
+                    ? form.duration
+                    : ""
+                }
                 onChange={changeInterval}
               >
                 <option value="" disabled>
@@ -226,11 +272,11 @@ export default function SpaceDetail({ bookings, addBooking, user, storageReady }
               </select>
             </label>
           </div>
-          <h2 className="reservation-map-title">
-            {isDesk
-              ? "Выберите место на схеме"
-              : `${offerLabel} · ${seatsLabel(offer.capacity)}`}
-          </h2>
+          {!isDesk && (
+            <h2 className="reservation-map-title">
+              {offerLabel} · {seatsLabel(offer.capacity)}
+            </h2>
+          )}
           <div className="seat-legend">
             <span>
               <i />
@@ -247,27 +293,43 @@ export default function SpaceDetail({ bookings, addBooking, user, storageReady }
           </div>
           {!validInterval && (
             <p role="alert" className="alert">
-              На выбранное время свободных мест нет. Выберите другое время или
-              дату
+              На выбранное время свободных мест нет
             </p>
           )}
-          <SeatPlan
-            count={seatCount}
-            label={isDesk ? "Место" : offerLabel}
-            isDesk={isDesk}
-            freeSeats={freeSeats}
-            selectedSeat={selected ? form.seatId : null}
-            disabled={!storageReady || !validInterval}
-            onSelect={(seatId) => {
-              setForm({ ...form, start, duration, seatId });
-              setError("");
-            }}
-          />
-          <section className="reservation-about" aria-label="О пространстве">
-            <p>{space.description}</p>
-            <p>{space.amenities.join(" · ")}</p>
-            <p>09:00–21:00 · От 1 до 8 часов</p>
-          </section>
+          <div
+            className={`seat-plan seat-grid${isDesk ? "" : " seat-grid--room"}`}
+            role="group"
+            aria-label="Схема мест"
+          >
+            {Array.from({ length: seatCount }, (_, i) => i + 1).map((seat) => {
+              const occupied = busy(seat);
+              const active = selected && form.seatId === seat;
+              const status = active
+                ? "Выбрано"
+                : occupied
+                  ? "Занято"
+                  : canSelectSeat
+                    ? "Свободно"
+                    : "Недоступно";
+              return (
+                <button
+                  key={seat}
+                  type="button"
+                  className={`seat${active ? " seat--selected" : ""}`}
+                  disabled={!canSelectSeat || occupied}
+                  aria-pressed={active}
+                  aria-label={`${isDesk ? "Место" : offerLabel} ${seat}: ${status.toLowerCase()}`}
+                  onClick={() => {
+                    setForm({ ...form, seatId: seat });
+                    setError("");
+                  }}
+                >
+                  {String(seat).padStart(2, "0")}
+                  <span className="seat__status">{status}</span>
+                </button>
+              );
+            })}
+          </div>
         </section>
         <aside className="reservation-summary" aria-label="Сводка бронирования">
           <Interior space={space} />
@@ -278,15 +340,13 @@ export default function SpaceDetail({ bookings, addBooking, user, storageReady }
           <dl className="reservation-facts">
             <div>
               <dt>Дата</dt>
-              <dd>
-                {isValidDate(form.date) ? formatDate(form.date) : "Не выбрана"}
-              </dd>
+              <dd>{form.date ? formatDate(form.date) : "Не выбрана"}</dd>
             </div>
             <div>
               <dt>Время</dt>
               <dd>
                 {validInterval
-                  ? formatTimeRange(start, duration)
+                  ? formatTimeRange(candidate.start, candidate.duration)
                   : "Не выбрано"}
               </dd>
             </div>
@@ -301,10 +361,10 @@ export default function SpaceDetail({ bookings, addBooking, user, storageReady }
           </dl>
           <div className="booking-total">
             <span>
-              {validInterval ? `Итого за ${duration} ч` : "Итого"}
+              {validInterval ? `Итого за ${candidate.duration} ч` : "Итого"}
             </span>
             <strong className="booking-total__value">
-              {validInterval ? money(total) : "—"}
+              {validInterval ? money(offer.price * candidate.duration) : "—"}
             </strong>
           </div>
           {user ? (
@@ -356,13 +416,14 @@ export default function SpaceDetail({ bookings, addBooking, user, storageReady }
                 className="button"
                 to="/login"
                 state={{
+                  from: `/coworkings/${space.id}?type=${form.type}`,
                   draft: {
                     spaceId: space.id,
                     type: form.type,
                     date: form.date,
-                    start,
-                    duration,
-                    seatId: selected ? form.seatId : null,
+                    start: form.start,
+                    duration: form.duration,
+                    seatId: form.seatId,
                   },
                 }}
               >

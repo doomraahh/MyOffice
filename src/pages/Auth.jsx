@@ -1,11 +1,6 @@
 import React, { useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
-import { findSpace } from "../database/spaces.js";
-import {
-  demoAccounts,
-  registerAccount,
-  loginAccount,
-} from "../database/accounts.js";
+import { registerAccount, loginAccount } from "../database/accounts.js";
 export default function Auth({ user, authenticate, register = false }) {
   const location = useLocation();
   const [form, setForm] = useState({
@@ -17,12 +12,15 @@ export default function Auth({ user, authenticate, register = false }) {
   });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const draft = location.state?.draft;
-  if (user) {
-    const space = findSpace(draft?.spaceId);
-    const next = space ? `/coworkings/${space.id}` : "/bookings";
-    return <Navigate to={next} state={{ draft }} replace />;
-  }
+  const from = location.state?.from;
+  const next =
+    typeof from === "string" && /^\/coworkings\/[a-z0-9-]+(?:\?.*)?$/.test(from)
+      ? from
+      : "/bookings";
+  if (user)
+    return (
+      <Navigate to={next} state={{ draft: location.state?.draft }} replace />
+    );
   const update = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
     setError("");
@@ -132,7 +130,6 @@ export default function Auth({ user, authenticate, register = false }) {
         </button>
       </form>
       <p className="auth-panel__switch">
-        {register ? "Уже есть аккаунт?" : "Нет аккаунта?"}{" "}
         <Link
           className="auth-panel__link"
           to={register ? "/login" : "/register"}
@@ -141,36 +138,6 @@ export default function Auth({ user, authenticate, register = false }) {
           {register ? "Войти" : "Зарегистрироваться"}
         </Link>
       </p>
-      {!register && (
-        <details className="demo-accounts">
-          <summary>Тестовые аккаунты</summary>
-          {demoAccounts.map((a) => (
-            <div className="demo-accounts__item" key={a.id}>
-              <strong className="demo-accounts__role">
-                {a.role === "admin" ? "Администратор" : "Пользователь"}
-              </strong>
-              <p className="demo-accounts__credentials">
-                Email: <code className="demo-accounts__value">{a.email}</code>
-              </p>
-              <p className="demo-accounts__credentials">
-                Пароль:{" "}
-                <code className="demo-accounts__value">{a.password}</code>
-              </p>
-              <button
-                type="button"
-                className="button button--outline demo-accounts__fill"
-                disabled={busy}
-                onClick={() => {
-                  setForm({ ...form, email: a.email, password: a.password });
-                  setError("");
-                }}
-              >
-                Заполнить данные
-              </button>
-            </div>
-          ))}
-        </details>
-      )}
     </section>
   );
 }

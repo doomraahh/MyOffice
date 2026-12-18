@@ -3,7 +3,12 @@ import { Link } from "react-router-dom";
 import { spaces } from "../database/spaces.js";
 import { money } from "../utils/format.js";
 import Interior from "../components/Interior.jsx";
-import { spaceTypes, typeLabel, seatsLabel } from "../utils/spaceTypes.js";
+import {
+  spaceTypes,
+  findOffer,
+  typeLabel,
+  seatsLabel,
+} from "../utils/spaceTypes.js";
 
 const defaultFilters = {
   search: "",
@@ -36,31 +41,31 @@ export default function Catalog({ city }) {
     setFilters(defaultFilters);
   }
 
+  const bookingType = type === "all" ? "desk" : type;
   const citySpaces = spaces.filter((space) => space.cityId === city.id);
   const areas = [...new Set(citySpaces.map((space) => space.area))];
   const list = [];
   for (const space of citySpaces) {
-    const address =
-      `${space.name} ${space.address} ${space.area}`.toLowerCase();
-    if (!address.includes(query) || (area && space.area !== area)) continue;
+    if (priceError) break;
+    if (area && space.area !== area) continue;
 
-    const offer = space.offers.find(
-      (item) =>
-        (type === "all" || item.type === type) &&
-        item.price >= minPrice &&
-        item.price <= maxPrice,
-    );
-    if (offer && !priceError) list.push({ space, offer });
+    const address = [space.name, space.address, space.area].join(" ");
+    if (!address.toLowerCase().includes(query)) continue;
+
+    const offer = findOffer(space, bookingType);
+    if (!offer || offer.price < minPrice || offer.price > maxPrice) continue;
+    list.push({ space, offer });
   }
+
   if (sort === "asc") list.sort((a, b) => a.offer.price - b.offer.price);
   if (sort === "desc") list.sort((a, b) => b.offer.price - a.offer.price);
 
   return (
     <>
-      <h1>Коворкинги</h1>
-      <p className="catalog-subheading">
-        Коворкинги, кабинеты и переговорные {city.location}
-      </p>
+      <header className="page-heading catalog-heading">
+        <h1>Найдите своё место</h1>
+        <p>Коворкинги, кабинеты и переговорные {city.location}</p>
+      </header>
       <section className="catalog-filters" aria-label="Фильтры каталога">
         <label className="form__field">
           Название или адрес
@@ -69,14 +74,13 @@ export default function Catalog({ city }) {
             value={search}
             name="search"
             onChange={changeFilter}
-            placeholder="Найти коворкинг"
             type="search"
           />
         </label>
         <label className="form__field">
           Район
           <select
-            className="form__control"
+            className="form__control dropdown"
             value={area}
             name="area"
             onChange={changeFilter}
@@ -90,7 +94,7 @@ export default function Catalog({ city }) {
         <label className="form__field">
           Пространства
           <select
-            className="form__control"
+            className="form__control dropdown"
             value={type}
             name="type"
             onChange={changeFilter}
@@ -144,7 +148,7 @@ export default function Catalog({ city }) {
         <label className="form__field catalog-results__sort">
           Сортировка
           <select
-            className="form__control catalog-results__select"
+            className="form__control dropdown catalog-results__select"
             aria-label="Сортировка"
             value={sort}
             name="sort"
@@ -159,7 +163,7 @@ export default function Catalog({ city }) {
       {list.length ? (
         <div className="catalog-grid">
           {list.map(({ space, offer }) => {
-            const bookingPath = `/coworkings/${space.id}?type=${offer.type}`;
+            const bookingPath = `/coworkings/${space.id}?type=${bookingType}`;
             return (
               <article className="space-card" key={space.id}>
                 <div className="space-card__photo">
@@ -169,11 +173,11 @@ export default function Catalog({ city }) {
                 </div>
                 <div className="space-card__body">
                   <p className="space-card__kind">
-                    {type === "all" && !min && !max
+                    {type === "all"
                       ? space.offers
                           .map((offer) => typeLabel(offer.type))
                           .join(" · ")
-                      : typeLabel(offer.type)}
+                      : typeLabel(type)}
                   </p>
                   <h2 className="space-card__title">
                     <Link className="space-card__link" to={bookingPath}>
@@ -189,17 +193,16 @@ export default function Catalog({ city }) {
                     />
                     {space.address} · {space.area}
                   </p>
-                  <div className="amenities">{space.amenities.join(" · ")}</div>
                   <div className="space-card__footer">
                     <div>
                       <strong className="space-card__price">
-                        {money(offer.price)}
+                        от {money(offer.price)}
                       </strong>
                       <span className="meta"> / час</span>
                       <p className="meta">{seatsLabel(offer.capacity)}</p>
                     </div>
                     <Link
-                      className="button button--outline space-card__choose"
+                      className="button button--secondary space-card__choose"
                       to={bookingPath}
                     >
                       Выбрать место
@@ -213,9 +216,6 @@ export default function Catalog({ city }) {
       ) : (
         <div className="empty-state">
           <h2>Подходящих пространств нет</h2>
-          <p className="empty-state__description">
-            Измените запрос или ограничение цены
-          </p>
         </div>
       )}
     </>

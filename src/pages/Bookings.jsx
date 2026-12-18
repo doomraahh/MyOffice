@@ -13,12 +13,13 @@ import {
 export default function Bookings({ bookings, cancelBooking }) {
   const navigate = useNavigate();
   const now = useNow();
+  const [cancelId, setCancelId] = useState(null);
   const [notice, setNotice] = useState("");
   return (
     <>
       <button
         type="button"
-        className="button button--text back-link"
+        className="back-link"
         onClick={() => {
           if (window.history.state?.idx > 0) navigate(-1);
           else navigate("/");
@@ -75,11 +76,13 @@ export default function Bookings({ bookings, cancelBooking }) {
                 </strong>
                 {!completed && (
                   <CancelBooking
+                    confirming={cancelId === booking.id}
+                    onAsk={() => setCancelId(booking.id)}
+                    onKeep={() => setCancelId(null)}
                     onCancel={() => {
                       if (cancelBooking(booking.id)) {
-                        setNotice(
-                          "Бронирование отменено. Место снова доступно.",
-                        );
+                        setCancelId(null);
+                        setNotice("Бронирование отменено");
                       }
                     }}
                   />
@@ -90,10 +93,7 @@ export default function Bookings({ bookings, cancelBooking }) {
         </div>
       ) : (
         <div className="empty-state">
-          <h2>Здесь появятся ваши бронирования</h2>
-          <p className="empty-state__description">
-            Выберите пространство и удобное время для работы
-          </p>
+          <h2>Нет бронирований</h2>
           <Link className="button" to="/">
             Открыть каталог
           </Link>

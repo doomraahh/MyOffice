@@ -1,11 +1,12 @@
 :root {
+  scrollbar-gutter: stable;
   --app-bg: #0f0f0f;
   --surface: #1a1a1a;
   --text: #eee;
   --muted: #9b9b9b;
-  --line: rgb(255 255 255 / 14%);
-  --hover: #252525;
-  --selected: #2b2b2b;
+  --control: #292929;
+  --hover: #343434;
+  --selected: #454545;
   --action: #dadada;
   --action-text: #161616;
   --success: #79c99c;
@@ -18,7 +19,7 @@
   --surface: #fafafa;
   --text: #1c1c1c;
   --muted: #525252;
-  --line: rgb(0 0 0 / 17%);
+  --control: #e8e8e8;
   --hover: #dadada;
   --selected: #cfcfcf;
   --action: #262626;
@@ -83,12 +84,11 @@ input,
 select {
   -webkit-tap-highlight-color: transparent;
 }
-a:focus-visible,
-button:focus-visible,
-input:focus-visible,
-select:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 3px;
+:focus {
+  outline: none;
+}
+:root:not([data-pointer-focus]) :focus-visible {
+  box-shadow: inset 0 -2px currentColor;
 }
 select option {
   background: var(--surface);
@@ -113,8 +113,8 @@ select option:disabled {
   padding: 0 12px;
   background: var(--app-bg);
   color: var(--text);
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: 0;
+  border-radius: 5px;
   font-size: 14px;
 }
 .form__control::placeholder {
@@ -124,6 +124,47 @@ select option:disabled {
 select.form__control {
   cursor: pointer;
   padding-right: 8px;
+}
+@supports (appearance: base-select) {
+  .dropdown,
+  .dropdown::picker(select) {
+    appearance: base-select;
+  }
+  .dropdown {
+    align-items: center;
+  }
+  .dropdown::picker(select) {
+    margin-block: 4px;
+    padding: 4px;
+    border: 0;
+    border-radius: 5px;
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 6px 18px rgb(0 0 0 / 20%);
+  }
+  .dropdown::picker-icon {
+    color: var(--muted);
+  }
+  .dropdown:open::picker-icon {
+    rotate: 180deg;
+  }
+  .site-header__city select::picker-icon {
+    display: none;
+  }
+  .dropdown option {
+    align-items: center;
+    min-height: 36px;
+    padding: 6px 10px;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .dropdown option:checked {
+    background: var(--selected);
+    font-weight: 600;
+  }
+  .dropdown option:is(:hover, :focus-visible) {
+    background: var(--hover);
+  }
 }
 .form__control:disabled {
   opacity: 0.6;
@@ -135,8 +176,7 @@ select.form__control {
   justify-content: center;
   min-height: 44px;
   padding: 10px 16px;
-  border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: 5px;
   background: var(--action);
   color: var(--action-text);
   font-weight: 500;
@@ -149,19 +189,17 @@ select.form__control {
 .button:disabled {
   opacity: 0.5;
 }
-.button--outline {
-  background: var(--surface);
+.button--secondary {
+  background: var(--control);
   color: var(--text);
-  border-color: var(--line);
 }
-.button--outline:hover:not(:disabled) {
+.button--secondary:hover:not(:disabled) {
   background: var(--hover);
   filter: none;
 }
 .button--text {
   background: transparent;
   color: var(--muted);
-  border: 0;
   border-radius: 0;
   padding: 8px;
   min-height: 0;
@@ -187,7 +225,6 @@ select.form__control {
 .alert {
   padding: 12px 16px;
   margin-bottom: 16px;
-  border-left: 3px solid var(--error);
   background: var(--surface);
   color: var(--error);
   overflow-wrap: anywhere;
@@ -196,17 +233,12 @@ select.form__control {
   padding: 48px 24px;
   text-align: center;
 }
-.empty-state__description {
-  margin: 12px 0 24px;
-  color: var(--muted);
+.empty-state > a {
+  display: inline-flex;
+  margin-top: 16px;
 }
 .back-link {
-  display: inline-block;
   margin-bottom: 24px;
-  color: var(--muted);
-}
-.back-link:hover {
-  text-decoration: underline;
 }
 .page {
   max-width: 1248px;
@@ -228,12 +260,8 @@ select.form__control {
 .reservation-summary,
 .booking-confirmation {
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 10px;
   min-width: 0;
-}
-.site-header {
-  border-bottom: 1px solid var(--line);
 }
 .site-header__inner {
   max-width: 1248px;
@@ -253,8 +281,7 @@ select.form__control {
 .site-header__city {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-width: 0;
+  gap: 4px;
 }
 .site-header__city img,
 .space-card__address img {
@@ -262,14 +289,16 @@ select.form__control {
   filter: var(--icon-filter);
   opacity: 0.7;
 }
-.site-header__city select {
-  min-width: 0;
+.site-header__city .form__control {
+  width: auto;
   max-width: 180px;
-  padding: 8px 4px;
-  border: 0;
+  padding: 0 4px;
   background: transparent;
-  color: var(--text);
-  cursor: pointer;
+}
+@supports not (appearance: base-select) {
+  .site-header__city select {
+    appearance: none;
+  }
 }
 .navigation {
   display: flex;
@@ -277,33 +306,55 @@ select.form__control {
   gap: 8px;
   margin-left: auto;
 }
-.navigation__link {
+.navigation__link,
+.back-link {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: 40px;
   min-width: 104px;
   padding: 8px 12px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  color: var(--muted);
-  font-size: 13px;
-}
-.navigation__link:hover {
-  background: var(--hover);
+  border-radius: 5px;
+  background: var(--surface);
   color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+}
+.navigation__link:hover,
+.back-link:hover {
+  background: var(--hover);
 }
 .navigation__link[aria-current="page"] {
   background: var(--selected);
-  border-color: var(--line);
-  color: var(--text);
 }
 .navigation__link--login {
   background: var(--action);
   color: var(--action-text);
 }
+.navigation__link--login:hover,
+.navigation__link--login[aria-current="page"] {
+  background: var(--action);
+  filter: brightness(0.9);
+}
+.theme-switch {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+}
+.theme-switch:hover {
+  background: var(--hover);
+}
+.theme-switch[aria-pressed="true"] .theme-switch__sun,
+.theme-switch[aria-pressed="false"] .theme-switch__moon {
+  stroke: var(--muted);
+}
 .site-footer {
-  border-top: 1px solid var(--line);
   color: var(--muted);
 }
 .site-footer__top {
@@ -313,9 +364,6 @@ select.form__control {
   display: flex;
   justify-content: space-between;
   gap: 24px;
-}
-.site-footer__description {
-  margin-top: 12px;
 }
 .site-footer__nav {
   display: flex;
@@ -371,7 +419,7 @@ select.form__control {
   .site-header__city {
     margin-left: auto;
   }
-  .site-header__city select {
+  .site-header__city .form__control {
     max-width: 160px;
   }
   .navigation {

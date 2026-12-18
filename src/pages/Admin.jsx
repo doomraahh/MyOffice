@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import { typeLabel } from "../utils/spaceTypes.js";
 import { findSpace } from "../database/spaces.js";
 import { money, formatTimeRange } from "../utils/format.js";
-import { bookingStart } from "../utils/bookingTime.js";
 import CancelBooking from "../components/CancelBooking.jsx";
 
 export default function Admin({
@@ -14,6 +13,7 @@ export default function Admin({
 }) {
   const [tab, setTab] = useState("bookings");
   const [query, setQuery] = useState("");
+  const [cancelId, setCancelId] = useState(null);
   const [error, setError] = useState("");
   const search = query.toLowerCase().trim();
   let total = 0;
@@ -27,13 +27,16 @@ export default function Admin({
       filtered.push({ booking, email: account?.email, spaceName: space?.name });
     }
   }
-  filtered.sort((a, b) => bookingStart(a.booking) - bookingStart(b.booking));
+  filtered.sort((a, b) => {
+    const byDate = a.booking.date.localeCompare(b.booking.date);
+    if (byDate !== 0) return byDate;
+    return a.booking.start - b.booking.start;
+  });
 
   return (
     <>
       <div className="page-heading">
         <h1>Админ-панель</h1>
-        <p className="lead">Пользователи и бронирования этого браузера</p>
       </div>
       <div className="admin-stats">
         <div className="admin-stats__item">
@@ -53,13 +56,13 @@ export default function Admin({
       </div>
       <div className="admin-tabs">
         <button
-          className={tab === "bookings" ? "button" : "button button--outline"}
+          className={tab === "bookings" ? "button" : "button button--secondary"}
           onClick={() => setTab("bookings")}
         >
           Бронирования
         </button>
         <button
-          className={tab === "users" ? "button" : "button button--outline"}
+          className={tab === "users" ? "button" : "button button--secondary"}
           onClick={() => setTab("users")}
         >
           Пользователи
@@ -111,18 +114,20 @@ export default function Admin({
                 <strong className="booking-card__value">
                   {money(booking.total)}
                 </strong>
-                <CancelBooking onCancel={() => cancelBooking(booking.id)} />
+                <CancelBooking
+                  confirming={cancelId === booking.id}
+                  onAsk={() => setCancelId(booking.id)}
+                  onKeep={() => setCancelId(null)}
+                  onCancel={() => {
+                    if (cancelBooking(booking.id)) setCancelId(null);
+                  }}
+                />
               </article>
             ))}
           </div>
           {!filtered.length && (
             <div className="empty-state">
               <h2>Бронирования не найдены</h2>
-              <p className="empty-state__description">
-                {query
-                  ? "Попробуйте другой поисковый запрос"
-                  : "Здесь появятся записи пользователей"}
-              </p>
             </div>
           )}
         </>
